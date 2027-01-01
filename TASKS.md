@@ -7,9 +7,9 @@ Mark [x] only after you have tested it and pushed to GitHub.
 ## Day 2: Admin
 - [x] T3. Users and products add/edit, image upload to R2. Test: new product with image appears.
 ## Day 3: Vendor
-- [ ] T4. Vendor products + admin approval. Test: unapproved product is hidden from buyer. *(Code ready: /vendor & /vendor/products UI, vendor re-approval on edit, and POST /api/products/import CSV bulk import; pending live D1/R2 testing and push.)*
+- [x] T4. Vendor products + admin approval. Test: unapproved product is hidden from buyer.
 ## Day 4: Buyer
-- [ ] T5. Catalogue, filter, product page. Test: works on your phone.
+- [ ] T5. Catalogue, filter, product page. Test: works on your phone. *(Code ready: public/buyer approved-only catalogue at /, search, 15-category filter, and product detail modal; pending live mobile verification and push.)*
 ## Day 5: RFQ and order
 - [ ] T6. RFQ -> assign -> rate -> quote. Test: buyer API response has no vendor data.
 - [ ] T7. Accept, order, status. Test: one RFQ reaches DISPATCHED.

@@ -269,19 +269,21 @@ async function verifyUploadedImageOwnership(
 
 export async function handleListProducts(
   env: Env,
-  user: SessionUser,
+  user: SessionUser | null,
   url: URL,
   json: JsonFn,
 ): Promise<Response> {
   const category = url.searchParams.get('category')?.trim() || '';
   const query = url.searchParams.get('q')?.trim() || '';
   const approvedParam = url.searchParams.get('approved')?.trim() || '';
+  const isCatalogueView = url.searchParams.get('view') === 'catalogue';
+  const usePublicProjection = !user || user.role === 'buyer' || isCatalogueView;
 
   const conditions: string[] = [];
   const params: (string | number)[] = [];
 
-  if (user.role === 'buyer') {
-    // RULES.md #8: buyers only ever see approved products
+  if (usePublicProjection) {
+    // RULES.md #8: public and buyer catalogue only ever show approved products
     conditions.push('p.approved = 1');
   } else if (user.role === 'vendor') {
     // RULES.md #4: vendors only read their own products
@@ -305,8 +307,8 @@ export async function handleListProducts(
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-  if (user.role === 'buyer') {
-    // RULES.md #2: never include vendor_id, vendor name, or vendor contact for buyers
+  if (usePublicProjection) {
+    // RULES.md #2: never include vendor_id, vendor name, or vendor contact for buyers/public
     const sql = `
       SELECT p.id, p.category, p.name, p.fabric, p.sizes, p.colors, p.moq, p.image_key, p.approved
       FROM products p
@@ -341,11 +343,13 @@ export async function handleListProducts(
 
 export async function handleGetProduct(
   env: Env,
-  user: SessionUser,
+  user: SessionUser | null,
   productId: string,
   json: JsonFn,
+  url?: URL,
 ): Promise<Response> {
-  if (user.role === 'buyer') {
+  const isCatalogueView = url?.searchParams.get('view') === 'catalogue';
+  if (!user || user.role === 'buyer' || isCatalogueView) {
     const row = await env.DB.prepare(
       `SELECT id, category, name, fabric, sizes, colors, moq, image_key, approved
        FROM products

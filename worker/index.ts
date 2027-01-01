@@ -329,22 +329,14 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
       return jsonResponse({ error: 'Not found' }, 404);
     }
 
-    // Products routes: session checked for all; mutations restricted to admin/vendor
+    // Products routes:
+    // - GET /api/products and GET /api/products/:id return ONLY approved products with no vendor fields
+    //   for unauthenticated callers, buyers, or ?view=catalogue requests.
+    // - All mutations and import strictly require an authenticated admin or vendor session.
     if (pathname === '/api/products' || pathname.startsWith('/api/products/')) {
-      const userOrRes = await requireAuth(request, env);
-      if (userOrRes instanceof Response) {
-        return userOrRes;
-      }
-
       if (method === 'GET' && pathname === '/api/products') {
-        return await handleListProducts(env, userOrRes, url, jsonResponse);
-      }
-
-      if (method === 'POST' && pathname === '/api/products/import') {
-        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
-          return jsonResponse({ error: 'Forbidden' }, 403);
-        }
-        return await handleImportProducts(request, env, userOrRes, jsonResponse);
+        const user = await getAuthenticatedUser(request, env);
+        return await handleListProducts(env, user, url, jsonResponse);
       }
 
       if (method === 'GET' && pathname.startsWith('/api/products/')) {
@@ -352,7 +344,20 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
         if (!productId) {
           return jsonResponse({ error: 'Not found' }, 404);
         }
-        return await handleGetProduct(env, userOrRes, productId, jsonResponse);
+        const user = await getAuthenticatedUser(request, env);
+        return await handleGetProduct(env, user, productId, jsonResponse, url);
+      }
+
+      const userOrRes = await requireAuth(request, env);
+      if (userOrRes instanceof Response) {
+        return userOrRes;
+      }
+
+      if (method === 'POST' && pathname === '/api/products/import') {
+        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        return await handleImportProducts(request, env, userOrRes, jsonResponse);
       }
 
       if (method === 'POST' && pathname === '/api/products') {

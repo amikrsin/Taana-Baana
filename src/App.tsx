@@ -13,6 +13,7 @@ import { RequireRole } from './components/RequireRole';
 import { SectionPlaceholderPage } from './components/SectionPlaceholderPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { CataloguePage } from './pages/CataloguePage';
 import { LoginPage } from './pages/LoginPage';
 import { VendorProductsPage } from './pages/vendor/VendorProductsPage';
 
@@ -36,17 +37,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<BuyerShell />}>
-            <Route
-              path="/"
-              element={
-                <SectionPlaceholderPage
-                  title="Catalogue"
-                  subtitle="Approved garment styles for wholesale quotation. Request a quote directly from any product once accounts and sample products are added."
-                  emptyTitle="No approved products yet"
-                  emptyDescription="This project skeleton uses a Cloudflare Worker with D1 and R2 bindings. Product data, search, and filters are added in later tasks after the database is connected."
-                />
-              }
-            />
+            <Route path="/" element={<CataloguePage />} />
             <Route
               path="/rfqs"
               element={
