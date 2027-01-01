@@ -12,7 +12,9 @@ import { PortalShell, type PortalNavItem } from './components/PortalShell';
 import { RequireRole } from './components/RequireRole';
 import { SectionPlaceholderPage } from './components/SectionPlaceholderPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminRfqsPage } from './pages/admin/AdminRfqsPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { BuyerRfqsPage } from './pages/BuyerRfqsPage';
 import { CataloguePage } from './pages/CataloguePage';
 import { LoginPage } from './pages/LoginPage';
 import { VendorProductsPage } from './pages/vendor/VendorProductsPage';
@@ -42,12 +44,7 @@ export default function App() {
               path="/rfqs"
               element={
                 <RequireRole allowedRoles={['buyer']}>
-                  <SectionPlaceholderPage
-                    title="My RFQs"
-                    subtitle="Track your quote requests from submission to final quote."
-                    emptyTitle="No quote requests"
-                    emptyDescription="RFQ submission will be wired to the Worker and D1 in upcoming tasks."
-                  />
+                  <BuyerRfqsPage />
                 </RequireRole>
               }
             />
@@ -141,17 +138,7 @@ export default function App() {
           />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="products" element={<AdminProductsPage />} />
-          <Route
-            path="rfqs"
-            element={
-              <SectionPlaceholderPage
-                title="RFQs"
-                subtitle="Assign vendors, review rates, apply margin, and send buyer quotes."
-                emptyTitle="No RFQs loaded"
-                emptyDescription="RFQ routing is scheduled for T6."
-              />
-            }
-          />
+          <Route path="rfqs" element={<AdminRfqsPage />} />
           <Route
             path="orders"
             element={

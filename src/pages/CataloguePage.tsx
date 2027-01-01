@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { ProductImage } from '../components/ProductImage';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { PRODUCT_CATEGORIES, isJsonResponse, type ProductRecord } from '../lib/catalog';
+import { createRfq } from '../lib/rfqs';
 
 interface CatalogueProduct {
   id: string;
@@ -43,7 +44,16 @@ export function CataloguePage() {
   const [selectedCategory, setSelectedCategory] = useState('');
 
   const [activeProduct, setActiveProduct] = useState<CatalogueProduct | null>(null);
-  const [rfqNotice, setRfqNotice] = useState(false);
+  const [rfqOpen, setRfqOpen] = useState(false);
+  const [rfqQty, setRfqQty] = useState('');
+  const [rfqTargetPrice, setRfqTargetPrice] = useState('');
+  const [rfqSizes, setRfqSizes] = useState('');
+  const [rfqColors, setRfqColors] = useState('');
+  const [rfqTargetDate, setRfqTargetDate] = useState('');
+  const [rfqNotes, setRfqNotes] = useState('');
+  const [rfqSubmitting, setRfqSubmitting] = useState(false);
+  const [rfqError, setRfqError] = useState<string | null>(null);
+  const [rfqSuccessId, setRfqSuccessId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -103,12 +113,25 @@ export function CataloguePage() {
     return () => controller.abort();
   }, [fetchProducts]);
 
+  const resetRfqForm = () => {
+    setRfqOpen(false);
+    setRfqQty('');
+    setRfqTargetPrice('');
+    setRfqSizes('');
+    setRfqColors('');
+    setRfqTargetDate('');
+    setRfqNotes('');
+    setRfqSubmitting(false);
+    setRfqError(null);
+    setRfqSuccessId(null);
+  };
+
   useEffect(() => {
     if (!activeProduct) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setActiveProduct(null);
-        setRfqNotice(false);
+        resetRfqForm();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -124,13 +147,61 @@ export function CataloguePage() {
   };
 
   const openProduct = (product: CatalogueProduct) => {
-    setRfqNotice(false);
+    resetRfqForm();
+    setRfqQty(String(product.moq));
+    setRfqSizes(product.sizes);
+    setRfqColors(product.colors);
     setActiveProduct(product);
   };
 
   const closeProduct = () => {
     setActiveProduct(null);
-    setRfqNotice(false);
+    resetRfqForm();
+  };
+
+  const handleRfqSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!activeProduct || rfqSubmitting) return;
+
+    const qtyNum = Number(rfqQty);
+    if (!Number.isInteger(qtyNum) || qtyNum < 1) {
+      setRfqError('Enter a valid whole number quantity.');
+      return;
+    }
+    if (qtyNum < activeProduct.moq) {
+      setRfqError(`Quantity must be at least the MOQ of ${activeProduct.moq} pcs.`);
+      return;
+    }
+
+    let parsedTargetPrice: number | null = null;
+    if (rfqTargetPrice.trim() !== '') {
+      const priceNum = Number(rfqTargetPrice.trim());
+      if (!Number.isFinite(priceNum) || priceNum < 0) {
+        setRfqError('Enter a valid non-negative target price, or leave it blank.');
+        return;
+      }
+      parsedTargetPrice = priceNum;
+    }
+
+    setRfqSubmitting(true);
+    setRfqError(null);
+    try {
+      const created = await createRfq({
+        product_id: activeProduct.id,
+        qty: qtyNum,
+        target_price: parsedTargetPrice,
+        sizes: rfqSizes.trim() || undefined,
+        colors: rfqColors.trim() || undefined,
+        target_date: rfqTargetDate.trim() || undefined,
+        notes: rfqNotes.trim() || undefined,
+      });
+      setRfqSuccessId(created.id);
+      setRfqOpen(false);
+    } catch (err) {
+      setRfqError(err instanceof Error ? err.message : 'Could not submit quote request.');
+    } finally {
+      setRfqSubmitting(false);
+    }
   };
 
   return (
@@ -363,25 +434,7 @@ export function CataloguePage() {
                 </div>
 
                 <div className="space-y-3">
-                  {user ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setRfqNotice(true)}
-                        className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
-                      >
-                        Request Quote
-                      </button>
-                      {rfqNotice ? (
-                        <p
-                          role="status"
-                          className="rounded-md border border-line bg-canvas px-3 py-2 text-xs leading-5 text-muted"
-                        >
-                          Quote requests (RFQ submission) will be enabled in Task T6.
-                        </p>
-                      ) : null}
-                    </>
-                  ) : (
+                  {!user ? (
                     <div className="space-y-2">
                       <Link
                         to="/login"
@@ -393,10 +446,199 @@ export function CataloguePage() {
                         Sign in with your buyer account to submit a quote request.
                       </p>
                     </div>
-                  )}
+                  ) : user.role !== 'buyer' ? (
+                    <p
+                      role="status"
+                      className="rounded-md border border-line bg-canvas px-3 py-2.5 text-xs leading-5 text-muted"
+                    >
+                      Switch to a buyer account to submit an RFQ for this style.
+                    </p>
+                  ) : rfqSuccessId ? (
+                    <div
+                      role="status"
+                      className="space-y-3 rounded-lg border border-emerald-700/25 bg-emerald-50 p-3.5"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2
+                          className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                          aria-hidden="true"
+                        />
+                        <div className="space-y-0.5 text-xs">
+                          <p className="font-semibold text-emerald-900">Quote request submitted</p>
+                          <p className="text-emerald-800">
+                            Our team has received your request and will share a quote once ready.
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        to="/rfqs"
+                        onClick={closeProduct}
+                        className="block w-full rounded-md bg-primary px-4 py-2 text-center text-xs font-medium text-white transition-colors hover:bg-primary-hover"
+                      >
+                        View My RFQs
+                      </Link>
+                    </div>
+                  ) : !rfqOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setRfqOpen(true)}
+                      className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
+                    >
+                      Request Quote
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </div>
+
+            {user?.role === 'buyer' && rfqOpen && !rfqSuccessId ? (
+              <form
+                onSubmit={(e) => {
+                  void handleRfqSubmit(e);
+                }}
+                className="space-y-4 border-t border-line bg-canvas/50 p-4 sm:p-6"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-ink">Request quote details</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRfqOpen(false);
+                      setRfqError(null);
+                    }}
+                    className="text-xs font-medium text-muted hover:text-ink"
+                  >
+                    Cancel
+                  </button>
+                </div>
+
+                {rfqError ? (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                  >
+                    {rfqError}
+                  </p>
+                ) : null}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="rfq-qty" className="block text-xs font-medium text-ink">
+                      Quantity (pcs) <span className="text-accent">*</span>
+                    </label>
+                    <input
+                      id="rfq-qty"
+                      type="number"
+                      min={activeProduct.moq}
+                      step={1}
+                      required
+                      value={rfqQty}
+                      onChange={(e) => setRfqQty(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm tabular-nums text-ink focus:border-primary focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-muted tabular-nums">
+                      Minimum MOQ: {activeProduct.moq} pcs
+                    </p>
+                  </div>
+
+                  <div>
+                    <label htmlFor="rfq-target-price" className="block text-xs font-medium text-ink">
+                      Target price per pc (optional)
+                    </label>
+                    <input
+                      id="rfq-target-price"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="e.g. 420"
+                      value={rfqTargetPrice}
+                      onChange={(e) => setRfqTargetPrice(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm tabular-nums text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="rfq-sizes" className="block text-xs font-medium text-ink">
+                      Sizes (optional)
+                    </label>
+                    <input
+                      id="rfq-sizes"
+                      type="text"
+                      maxLength={200}
+                      placeholder="S, M, L, XL"
+                      value={rfqSizes}
+                      onChange={(e) => setRfqSizes(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="rfq-colors" className="block text-xs font-medium text-ink">
+                      Colors (optional)
+                    </label>
+                    <input
+                      id="rfq-colors"
+                      type="text"
+                      maxLength={200}
+                      placeholder="Indigo, Ivory"
+                      value={rfqColors}
+                      onChange={(e) => setRfqColors(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="rfq-target-date" className="block text-xs font-medium text-ink">
+                      Delivery timeline (optional)
+                    </label>
+                    <input
+                      id="rfq-target-date"
+                      type="text"
+                      maxLength={64}
+                      placeholder="e.g. Within 30 days or 2027-02-28"
+                      value={rfqTargetDate}
+                      onChange={(e) => setRfqTargetDate(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="rfq-notes" className="block text-xs font-medium text-ink">
+                      Additional notes (optional)
+                    </label>
+                    <textarea
+                      id="rfq-notes"
+                      rows={3}
+                      maxLength={1000}
+                      placeholder="Packaging, fabric finish, or sizing ratio requirements"
+                      value={rfqNotes}
+                      onChange={(e) => setRfqNotes(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRfqOpen(false);
+                      setRfqError(null);
+                    }}
+                    className="rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-canvas"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={rfqSubmitting}
+                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {rfqSubmitting ? 'Submitting...' : 'Submit RFQ'}
+                  </button>
+                </div>
+              </form>
+            ) : null}
           </div>
         </div>
       ) : null}

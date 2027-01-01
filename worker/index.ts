@@ -25,6 +25,12 @@ import {
   handleUploadImage,
 } from './handlers';
 import { handleImportProducts } from './importCsv';
+import {
+  handleAssignRfqVendors,
+  handleCreateRfq,
+  handleGetRfq,
+  handleListRfqs,
+} from './rfqs';
 
 export interface Env {
   DB: D1Database;
@@ -395,6 +401,53 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
         return uploaderOrRes;
       }
       return await handleUploadImage(request, env, uploaderOrRes, jsonResponse);
+    }
+
+    // RFQs routes:
+    // - POST /api/rfqs: buyer only (approved products only, buyer_id forced to session user)
+    // - GET /api/rfqs & GET /api/rfqs/:id: authenticated users with strict per-role projections
+    // - POST /api/rfqs/:id/assign: admin only
+    if (pathname === '/api/rfqs' || pathname.startsWith('/api/rfqs/')) {
+      const userOrRes = await requireAuth(request, env);
+      if (userOrRes instanceof Response) {
+        return userOrRes;
+      }
+
+      if (method === 'GET' && pathname === '/api/rfqs') {
+        return await handleListRfqs(env, userOrRes, url, jsonResponse);
+      }
+
+      if (method === 'POST' && pathname === '/api/rfqs') {
+        if (userOrRes.role !== 'buyer') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        return await handleCreateRfq(request, env, userOrRes, jsonResponse);
+      }
+
+      if (pathname.startsWith('/api/rfqs/')) {
+        const rest = pathname.slice('/api/rfqs/'.length);
+
+        if (method === 'POST' && rest.endsWith('/assign')) {
+          if (userOrRes.role !== 'admin') {
+            return jsonResponse({ error: 'Forbidden' }, 403);
+          }
+          const rfqId = safePathSegment(rest.slice(0, -'/assign'.length));
+          if (!rfqId) {
+            return jsonResponse({ error: 'Not found' }, 404);
+          }
+          return await handleAssignRfqVendors(request, env, userOrRes, rfqId, jsonResponse);
+        }
+
+        if (method === 'GET') {
+          const rfqId = safePathSegment(rest);
+          if (!rfqId) {
+            return jsonResponse({ error: 'Not found' }, 404);
+          }
+          return await handleGetRfq(env, userOrRes, rfqId, jsonResponse);
+        }
+      }
+
+      return jsonResponse({ error: 'Not found' }, 404);
     }
 
     // R2 single-image serving (never lists bucket contents)
