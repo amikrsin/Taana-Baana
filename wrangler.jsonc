@@ -14,7 +14,7 @@
       "binding": "DB",
       "database_name": "taana-baana",
       // Replace with the database_id output by: npx wrangler d1 create taana-baana
-      "database_id": "d2258d5b-2ad1-4bbd-95da-2962f40c4f43",
+      "database_id": "d4bbaec1-725e-4c46-82e5-cef6da9c5f41",
       "migrations_dir": "migrations"
     }
   ],
