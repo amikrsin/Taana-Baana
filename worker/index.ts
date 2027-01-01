@@ -6,6 +6,7 @@ import {
   findUserForLogin,
   getAuthenticatedUser,
   getSessionTokenFromRequest,
+  hashPassword,
   isSameOrigin,
   runDummyPasswordCheck,
   verifyPassword,
@@ -19,6 +20,10 @@ export interface Env {
   ASSETS: Fetcher;
   TELEGRAM_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  SEED_ADMIN_PASSWORD?: string;
+  SEED_BUYER_PASSWORD?: string;
+  SEED_VENDOR1_PASSWORD?: string;
+  SEED_VENDOR2_PASSWORD?: string;
 }
 
 const API_HEADERS: Record<string, string> = {
@@ -128,6 +133,98 @@ async function handleLogout(request: Request, env: Env): Promise<Response> {
   return jsonResponse({ ok: true }, 200, { 'set-cookie': clearSessionCookie() });
 }
 
+async function handleSetupSeed(env: Env): Promise<Response> {
+  const countRow = await env.DB.prepare('SELECT COUNT(*) AS count FROM users').first<{
+    count: number;
+  }>();
+  if ((countRow?.count ?? 0) > 0) {
+    return jsonResponse({ error: 'Already seeded' }, 403);
+  }
+
+  const seedAccounts: Array<{
+    id: string;
+    role: UserRole;
+    name: string;
+    username: string;
+    envKey:
+      | 'SEED_ADMIN_PASSWORD'
+      | 'SEED_BUYER_PASSWORD'
+      | 'SEED_VENDOR1_PASSWORD'
+      | 'SEED_VENDOR2_PASSWORD';
+  }> = [
+    {
+      id: 'user-admin-1',
+      role: 'admin',
+      name: 'Sample Admin',
+      username: 'admin',
+      envKey: 'SEED_ADMIN_PASSWORD',
+    },
+    {
+      id: 'user-buyer-1',
+      role: 'buyer',
+      name: 'Sample Buyer',
+      username: 'buyer',
+      envKey: 'SEED_BUYER_PASSWORD',
+    },
+    {
+      id: 'user-vendor-1',
+      role: 'vendor',
+      name: 'Sample Vendor One',
+      username: 'vendor1',
+      envKey: 'SEED_VENDOR1_PASSWORD',
+    },
+    {
+      id: 'user-vendor-2',
+      role: 'vendor',
+      name: 'Sample Vendor Two',
+      username: 'vendor2',
+      envKey: 'SEED_VENDOR2_PASSWORD',
+    },
+  ];
+
+  const missingKeys = seedAccounts
+    .filter((account) => {
+      const value = env[account.envKey];
+      return typeof value !== 'string' || value.trim().length === 0;
+    })
+    .map((account) => account.envKey);
+
+  if (missingKeys.length > 0) {
+    return jsonResponse(
+      { error: `Missing required Worker secret(s): ${missingKeys.join(', ')}` },
+      503,
+    );
+  }
+
+  const statements: D1PreparedStatement[] = [];
+  for (const account of seedAccounts) {
+    const password = env[account.envKey] as string;
+    const { hashHex, saltHex } = await hashPassword(password);
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO users (id, role, name, username, password_hash, salt, active)
+         VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      ).bind(account.id, account.role, account.name, account.username, hashHex, saltHex),
+    );
+  }
+
+  // Re-check inside a batch transaction: if a concurrent seed won, UNIQUE constraints roll back all inserts
+  try {
+    await env.DB.batch(statements);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (message.includes('UNIQUE constraint')) {
+      return jsonResponse({ error: 'Already seeded' }, 403);
+    }
+    throw err;
+  }
+
+  return jsonResponse({
+    ok: true,
+    seeded: seedAccounts.map((account) => account.username),
+  });
+}
+
 async function handleApiRequest(request: Request, env: Env, url: URL): Promise<Response> {
   const { pathname } = url;
   const { method } = request;
@@ -153,6 +250,10 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
   }
 
   try {
+    if (method === 'POST' && pathname === '/api/setup/seed') {
+      return await handleSetupSeed(env);
+    }
+
     if (method === 'POST' && pathname === '/api/login') {
       return await handleLogin(request, env);
     }
