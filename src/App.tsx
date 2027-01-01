@@ -18,6 +18,7 @@ import { BuyerRfqsPage } from './pages/BuyerRfqsPage';
 import { CataloguePage } from './pages/CataloguePage';
 import { LoginPage } from './pages/LoginPage';
 import { VendorProductsPage } from './pages/vendor/VendorProductsPage';
+import { VendorRfqsPage } from './pages/vendor/VendorRfqsPage';
 
 const VENDOR_NAV: PortalNavItem[] = [
   { to: '/vendor', label: 'Products', icon: Shirt, end: true },
@@ -93,17 +94,7 @@ export default function App() {
         >
           <Route index element={<VendorProductsPage />} />
           <Route path="products" element={<VendorProductsPage />} />
-          <Route
-            path="rfqs"
-            element={
-              <SectionPlaceholderPage
-                title="RFQ Inbox"
-                subtitle="Respond to assigned sourcing requests with unit rate and lead days."
-                emptyTitle="No assigned RFQs"
-                emptyDescription="Assigned RFQs will appear here without buyer identity once T6 is implemented."
-              />
-            }
-          />
+          <Route path="rfqs" element={<VendorRfqsPage />} />
           <Route
             path="orders"
             element={

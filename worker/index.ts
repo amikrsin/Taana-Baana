@@ -31,6 +31,7 @@ import {
   handleGetRfq,
   handleListRfqs,
 } from './rfqs';
+import { handleBuyerQuoteDecision, handleSubmitVendorQuote } from './quotes';
 
 export interface Env {
   DB: D1Database;
@@ -444,6 +445,51 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
             return jsonResponse({ error: 'Not found' }, 404);
           }
           return await handleGetRfq(env, userOrRes, rfqId, jsonResponse);
+        }
+      }
+
+      return jsonResponse({ error: 'Not found' }, 404);
+    }
+
+    // Quotes routes:
+    // - POST /api/quotes: vendor only (strictly scoped to assigned RFQs)
+    // - POST /api/quotes/:id/accept | /api/quotes/:id/reject: buyer only (own RFQs only)
+    if (pathname === '/api/quotes' || pathname.startsWith('/api/quotes/')) {
+      const userOrRes = await requireAuth(request, env);
+      if (userOrRes instanceof Response) {
+        return userOrRes;
+      }
+
+      if (method === 'POST' && pathname === '/api/quotes') {
+        if (userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        return await handleSubmitVendorQuote(request, env, userOrRes, jsonResponse);
+      }
+
+      if (method === 'POST' && pathname.startsWith('/api/quotes/')) {
+        const rest = pathname.slice('/api/quotes/'.length);
+
+        if (rest.endsWith('/accept')) {
+          if (userOrRes.role !== 'buyer') {
+            return jsonResponse({ error: 'Forbidden' }, 403);
+          }
+          const quoteId = safePathSegment(rest.slice(0, -'/accept'.length));
+          if (!quoteId) {
+            return jsonResponse({ error: 'Not found' }, 404);
+          }
+          return await handleBuyerQuoteDecision(env, userOrRes, quoteId, 'accept', jsonResponse);
+        }
+
+        if (rest.endsWith('/reject')) {
+          if (userOrRes.role !== 'buyer') {
+            return jsonResponse({ error: 'Forbidden' }, 403);
+          }
+          const quoteId = safePathSegment(rest.slice(0, -'/reject'.length));
+          if (!quoteId) {
+            return jsonResponse({ error: 'Not found' }, 404);
+          }
+          return await handleBuyerQuoteDecision(env, userOrRes, quoteId, 'reject', jsonResponse);
         }
       }
 

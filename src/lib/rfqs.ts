@@ -26,6 +26,32 @@ export const RFQ_STATUS_STYLES: Record<RfqStatus, string> = {
   REJECTED: 'border-line bg-canvas text-muted',
 };
 
+export type QuoteStatus = 'SENT' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED';
+
+export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
+  SENT: 'Open',
+  ACCEPTED: 'Accepted',
+  REJECTED: 'Rejected',
+  SUPERSEDED: 'Updated',
+};
+
+export const QUOTE_STATUS_STYLES: Record<QuoteStatus, string> = {
+  SENT: 'border-primary/25 bg-primary/5 text-primary',
+  ACCEPTED: 'border-emerald-700/25 bg-emerald-50 text-emerald-800',
+  REJECTED: 'border-line bg-canvas text-muted',
+  SUPERSEDED: 'border-line bg-canvas text-muted',
+};
+
+export interface BuyerQuoteRecord {
+  id: string;
+  rfq_id: string;
+  label: string;
+  price: number;
+  lead_days: number | null;
+  status: QuoteStatus;
+  created_at: string;
+}
+
 export interface BuyerRfqRecord {
   id: string;
   product_id: string;
@@ -42,6 +68,28 @@ export interface BuyerRfqRecord {
   notes: string | null;
   status: RfqStatus;
   created_at: string;
+  quotes?: BuyerQuoteRecord[];
+}
+
+export interface VendorRfqRecord {
+  id: string;
+  product_id: string;
+  product_name: string;
+  product_category: string;
+  product_fabric: string;
+  product_moq: number;
+  product_image_key: string | null;
+  qty: number;
+  target_date: string | null;
+  sizes: string | null;
+  colors: string | null;
+  notes: string | null;
+  status: RfqStatus;
+  created_at: string;
+  vendor_rate: number | null;
+  lead_days: number | null;
+  responded_at: string | null;
+  quote_status: QuoteStatus | null;
 }
 
 export interface AssignedVendorRecord {
@@ -70,6 +118,26 @@ export interface CreateRfqInput {
   notes?: string;
 }
 
+export interface SubmitVendorQuoteInput {
+  rfq_id: string;
+  rate: number;
+  lead_days: number;
+  notes?: string;
+}
+
+export interface SubmitVendorQuoteResponse {
+  quote: {
+    id: string;
+    rfq_id: string;
+    rate: number;
+    lead_days: number;
+    responded_at: string;
+    status: QuoteStatus;
+    rfq_status: RfqStatus;
+    notes_saved: boolean;
+  };
+}
+
 export async function createRfq(input: CreateRfqInput): Promise<BuyerRfqRecord> {
   const data = await apiRequestJson<{ rfq: BuyerRfqRecord }>('/api/rfqs', {
     method: 'POST',
@@ -81,6 +149,11 @@ export async function createRfq(input: CreateRfqInput): Promise<BuyerRfqRecord> 
 
 export async function listBuyerRfqs(): Promise<BuyerRfqRecord[]> {
   const data = await apiRequestJson<{ rfqs: BuyerRfqRecord[] }>('/api/rfqs');
+  return data.rfqs ?? [];
+}
+
+export async function listVendorRfqs(): Promise<VendorRfqRecord[]> {
+  const data = await apiRequestJson<{ rfqs: VendorRfqRecord[] }>('/api/rfqs');
   return data.rfqs ?? [];
 }
 
@@ -100,6 +173,30 @@ export async function assignRfqVendors(
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ vendor_ids: vendorIds }),
+    },
+  );
+  return data.rfq;
+}
+
+export async function submitVendorQuote(
+  input: SubmitVendorQuoteInput,
+): Promise<SubmitVendorQuoteResponse['quote']> {
+  const data = await apiRequestJson<SubmitVendorQuoteResponse>('/api/quotes', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return data.quote;
+}
+
+export async function decideBuyerQuote(
+  quoteId: string,
+  decision: 'accept' | 'reject',
+): Promise<BuyerRfqRecord> {
+  const data = await apiRequestJson<{ rfq: BuyerRfqRecord }>(
+    `/api/quotes/${encodeURIComponent(quoteId)}/${decision}`,
+    {
+      method: 'POST',
     },
   );
   return data.rfq;

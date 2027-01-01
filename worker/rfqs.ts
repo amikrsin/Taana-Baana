@@ -22,7 +22,6 @@ const VALID_RFQ_STATUSES = new Set<RfqStatus>([
 
 const MAX_QTY = 1_000_000;
 const MAX_TARGET_PRICE = 1_000_000;
-const MAX_DATE_LEN = 64;
 const MAX_FIELD_LEN = 200;
 const MAX_NOTES_LEN = 1000;
 const MAX_ASSIGN_VENDORS = 50;
@@ -81,6 +80,70 @@ interface VendorRfqQueryRow extends BuyerRfqQueryRow {
   vendor_rate: number | null;
   lead_days: number | null;
   responded_at: string | null;
+  own_quote_status: QuoteStatus | null;
+}
+
+export type QuoteStatus = 'SENT' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED';
+
+interface BuyerQuoteQueryRow {
+  id: string;
+  rfq_id: string;
+  buyer_price: number;
+  lead_days: number | null;
+  status: QuoteStatus;
+  created_at: string;
+}
+
+export interface BuyerQuotePayload {
+  id: string;
+  rfq_id: string;
+  label: string;
+  price: number;
+  lead_days: number | null;
+  status: QuoteStatus;
+  created_at: string;
+}
+
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseFutureIsoDate(value: unknown): string | null | undefined {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (!ISO_DATE_REGEX.test(trimmed)) {
+    return undefined;
+  }
+  const [yearStr, monthStr, dayStr] = trimmed.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  if (trimmed <= todayUtc) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+function getOptionLabel(index: number): string {
+  if (index < 26) {
+    return `Option ${String.fromCharCode(65 + index)}`;
+  }
+  return `Option ${index + 1}`;
 }
 
 async function parseJsonObject(request: Request): Promise<Record<string, unknown> | null> {
@@ -240,7 +303,7 @@ function parseRfqNotes(raw: string | null): ParsedRfqDetails {
   };
 }
 
-function toBuyerRfqPayload(row: BuyerRfqQueryRow) {
+function toBuyerRfqPayload(row: BuyerRfqQueryRow, quotes: BuyerQuotePayload[] = []) {
   const parsed = parseRfqNotes(row.notes);
   return {
     id: row.id,
@@ -258,12 +321,13 @@ function toBuyerRfqPayload(row: BuyerRfqQueryRow) {
     notes: parsed.notes,
     status: row.status,
     created_at: row.created_at,
+    quotes,
   };
 }
 
 function toVendorRfqPayload(row: VendorRfqQueryRow) {
   const parsed = parseRfqNotes(row.notes);
-  // Vendors never receive buyer identity or buyer target price
+  // Vendors never receive buyer identity, buyer target budget, or other vendors' quotes
   return {
     id: row.id,
     product_id: row.product_id,
@@ -282,6 +346,7 @@ function toVendorRfqPayload(row: VendorRfqQueryRow) {
     vendor_rate: row.vendor_rate,
     lead_days: row.lead_days,
     responded_at: row.responded_at,
+    quote_status: row.own_quote_status,
   };
 }
 
@@ -361,6 +426,54 @@ async function fetchAssignedVendorsMap(
   return map;
 }
 
+export async function fetchBuyerQuotesMap(
+  env: Env,
+  rfqIds: string[],
+): Promise<Map<string, BuyerQuotePayload[]>> {
+  const map = new Map<string, BuyerQuotePayload[]>();
+  if (rfqIds.length === 0) {
+    return map;
+  }
+
+  for (let i = 0; i < rfqIds.length; i += D1_IN_CHUNK_SIZE) {
+    const chunk = rfqIds.slice(i, i + D1_IN_CHUNK_SIZE);
+    const placeholders = chunk.map(() => '?').join(', ');
+    // Never select vendor_id, vendor_name, or vendor_rate for buyer payloads
+    const result = await env.DB.prepare(
+      `SELECT q.id,
+              q.rfq_id,
+              q.buyer_price,
+              rv.lead_days,
+              q.status,
+              q.created_at
+       FROM quotes q
+       LEFT JOIN rfq_vendors rv
+         ON rv.rfq_id = q.rfq_id AND rv.vendor_id = q.vendor_id
+       WHERE q.rfq_id IN (${placeholders})
+         AND q.status IN ('SENT', 'ACCEPTED', 'REJECTED')
+       ORDER BY q.created_at ASC, q.id ASC`,
+    )
+      .bind(...chunk)
+      .all<BuyerQuoteQueryRow>();
+
+    for (const row of result.results ?? []) {
+      const list = map.get(row.rfq_id) ?? [];
+      list.push({
+        id: row.id,
+        rfq_id: row.rfq_id,
+        label: getOptionLabel(list.length),
+        price: row.buyer_price,
+        lead_days: row.lead_days,
+        status: row.status,
+        created_at: row.created_at,
+      });
+      map.set(row.rfq_id, list);
+    }
+  }
+
+  return map;
+}
+
 export async function handleCreateRfq(
   request: Request,
   env: Env,
@@ -402,15 +515,18 @@ export async function handleCreateRfq(
     return json({ error: `Quantity must be at least the MOQ of ${product.moq} pcs` }, 400);
   }
 
-  const targetDate = cleanSingleLine(body.target_date, MAX_DATE_LEN);
+  const targetDate = parseFutureIsoDate(body.target_date);
   if (targetDate === undefined) {
-    return json({ error: `Delivery timeline must be ${MAX_DATE_LEN} characters or fewer` }, 400);
+    return json(
+      { error: 'Delivery date must be a valid future date in YYYY-MM-DD format' },
+      400,
+    );
   }
 
   const targetPrice = parseOptionalPrice(body.target_price);
   if (targetPrice === undefined) {
     return json(
-      { error: `Target price must be a number between 0 and ${MAX_TARGET_PRICE}` },
+      { error: `Target budget must be a number between 0 and ${MAX_TARGET_PRICE}` },
       400,
     );
   }
@@ -496,8 +612,14 @@ export async function handleListRfqs(
       .bind(user.id)
       .all<BuyerRfqQueryRow>();
 
+    const rows = result.results ?? [];
+    const quotesMap = await fetchBuyerQuotesMap(
+      env,
+      rows.map((row) => row.id),
+    );
+
     return json({
-      rfqs: (result.results ?? []).map(toBuyerRfqPayload),
+      rfqs: rows.map((row) => toBuyerRfqPayload(row, quotesMap.get(row.id) ?? [])),
     });
   }
 
@@ -517,7 +639,14 @@ export async function handleListRfqs(
               r.created_at,
               rv.vendor_rate,
               rv.lead_days,
-              rv.responded_at
+              rv.responded_at,
+              (
+                SELECT q.status
+                FROM quotes q
+                WHERE q.rfq_id = rv.rfq_id AND q.vendor_id = rv.vendor_id
+                ORDER BY q.created_at DESC, q.id DESC
+                LIMIT 1
+              ) AS own_quote_status
        FROM rfq_vendors rv
        INNER JOIN rfqs r ON r.id = rv.rfq_id
        INNER JOIN products p ON p.id = r.product_id
@@ -629,7 +758,8 @@ export async function handleGetRfq(
     if (!row) {
       return json({ error: 'RFQ not found' }, 404);
     }
-    return json({ rfq: toBuyerRfqPayload(row) });
+    const quotesMap = await fetchBuyerQuotesMap(env, [rfqId]);
+    return json({ rfq: toBuyerRfqPayload(row, quotesMap.get(rfqId) ?? []) });
   }
 
   if (user.role === 'vendor') {
@@ -648,7 +778,14 @@ export async function handleGetRfq(
               r.created_at,
               rv.vendor_rate,
               rv.lead_days,
-              rv.responded_at
+              rv.responded_at,
+              (
+                SELECT q.status
+                FROM quotes q
+                WHERE q.rfq_id = rv.rfq_id AND q.vendor_id = rv.vendor_id
+                ORDER BY q.created_at DESC, q.id DESC
+                LIMIT 1
+              ) AS own_quote_status
        FROM rfq_vendors rv
        INNER JOIN rfqs r ON r.id = rv.rfq_id
        INNER JOIN products p ON p.id = r.product_id

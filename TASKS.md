@@ -11,8 +11,8 @@ Mark [x] only after you have tested it and pushed to GitHub.
 ## Day 4: Buyer
 - [x] T5. Catalogue, filter, product page. Test: works on your phone.
 ## Day 5: RFQ and order
-- [ ] T6. RFQ -> assign -> rate -> quote. Test: buyer API response has no vendor data. *(Code ready for buyer RFQ submit, /rfqs, and /admin/rfqs vendor routing; pending live D1 verification, push, and T7 vendor rate/quote flow.)*
-- [ ] T7. Accept, order, status. Test: one RFQ reaches DISPATCHED.
+- [x] T6. RFQ -> assign -> rate -> quote. Test: buyer API response has no vendor data.
+- [ ] T7. Accept, order, status. Test: one RFQ reaches DISPATCHED. *(Code ready for /vendor/rfqs quote submission via POST /api/quotes and buyer anonymized quote comparison/accept/reject on /rfqs; pending live D1 verification, push, and T8+ orders/messages.)*
 ## Day 6: Data
 - [ ] T8. CSV import and 30 sample products. Test: all show correctly.
 ## Day 7: Demo check

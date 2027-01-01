@@ -19,6 +19,15 @@ interface CatalogueProduct {
   approved: number;
 }
 
+function getTomorrowIsoDate(): string {
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  const year = next.getFullYear();
+  const month = String(next.getMonth() + 1).padStart(2, '0');
+  const day = String(next.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function toCatalogueProduct(record: ProductRecord): CatalogueProduct {
   return {
     id: record.id,
@@ -177,10 +186,18 @@ export function CataloguePage() {
     if (rfqTargetPrice.trim() !== '') {
       const priceNum = Number(rfqTargetPrice.trim());
       if (!Number.isFinite(priceNum) || priceNum < 0) {
-        setRfqError('Enter a valid non-negative target price, or leave it blank.');
+        setRfqError('Enter a valid non-negative target budget, or leave it blank.');
         return;
       }
       parsedTargetPrice = priceNum;
+    }
+
+    const trimmedDate = rfqTargetDate.trim();
+    if (trimmedDate !== '') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate) || trimmedDate < getTomorrowIsoDate()) {
+        setRfqError('Choose a valid future delivery date, or leave it blank.');
+        return;
+      }
     }
 
     setRfqSubmitting(true);
@@ -192,7 +209,7 @@ export function CataloguePage() {
         target_price: parsedTargetPrice,
         sizes: rfqSizes.trim() || undefined,
         colors: rfqColors.trim() || undefined,
-        target_date: rfqTargetDate.trim() || undefined,
+        target_date: trimmedDate || undefined,
         notes: rfqNotes.trim() || undefined,
       });
       setRfqSuccessId(created.id);
@@ -543,7 +560,7 @@ export function CataloguePage() {
 
                   <div>
                     <label htmlFor="rfq-target-price" className="block text-xs font-medium text-ink">
-                      Target price per pc (optional)
+                      Target budget per piece (optional)
                     </label>
                     <input
                       id="rfq-target-price"
@@ -555,6 +572,9 @@ export function CataloguePage() {
                       onChange={(e) => setRfqTargetPrice(e.target.value)}
                       className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm tabular-nums text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
                     />
+                    <p className="mt-1 text-[11px] text-muted">
+                      Your expected budget, not a vendor-listed base price.
+                    </p>
                   </div>
 
                   <div>
@@ -593,13 +613,15 @@ export function CataloguePage() {
                     </label>
                     <input
                       id="rfq-target-date"
-                      type="text"
-                      maxLength={64}
-                      placeholder="e.g. Within 30 days or 2027-02-28"
+                      type="date"
+                      min={getTomorrowIsoDate()}
                       value={rfqTargetDate}
                       onChange={(e) => setRfqTargetDate(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-primary focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm tabular-nums text-ink focus:border-primary focus:outline-none"
                     />
+                    <p className="mt-1 text-[11px] text-muted">
+                      Select a future target delivery date.
+                    </p>
                   </div>
 
                   <div className="sm:col-span-2">
