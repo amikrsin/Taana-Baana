@@ -110,3 +110,55 @@ export function getProductImageUrl(imageKey: string | null): string | null {
   if (!imageKey) return null;
   return `/api/images/${encodeURIComponent(imageKey)}`;
 }
+
+export const MAX_CSV_BYTES = 1024 * 1024;
+
+export interface CsvImportRowResult {
+  row: number;
+  ok: boolean;
+  id?: string;
+  name?: string;
+  error?: string;
+}
+
+export interface CsvImportResponse {
+  ok: boolean;
+  total: number;
+  imported: number;
+  failed: number;
+  price_column_ignored?: boolean;
+  results: CsvImportRowResult[];
+  error?: string;
+}
+
+export async function importProductsCsv(file: File): Promise<CsvImportResponse> {
+  if (file.size === 0) {
+    throw new Error('Selected CSV file is empty.');
+  }
+  if (file.size > MAX_CSV_BYTES) {
+    throw new Error('CSV file must be 1 MB or smaller.');
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await fetch('/api/products/import', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { accept: 'application/json' },
+    body: formData,
+  });
+
+  if (!isJsonResponse(response)) {
+    throw new Error(
+      'Worker API is unavailable in this preview. Run with Wrangler or open the deployed Worker URL.',
+    );
+  }
+
+  const data = (await response.json()) as CsvImportResponse;
+  // Preserve structured row-level reports returned with HTTP 400
+  if (!response.ok && !Array.isArray(data.results)) {
+    throw new Error(data.error ?? `Import failed (${response.status}).`);
+  }
+  return data;
+}

@@ -24,6 +24,7 @@ import {
   handleUpdateUser,
   handleUploadImage,
 } from './handlers';
+import { handleImportProducts } from './importCsv';
 
 export interface Env {
   DB: D1Database;
@@ -337,6 +338,13 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
 
       if (method === 'GET' && pathname === '/api/products') {
         return await handleListProducts(env, userOrRes, url, jsonResponse);
+      }
+
+      if (method === 'POST' && pathname === '/api/products/import') {
+        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        return await handleImportProducts(request, env, userOrRes, jsonResponse);
       }
 
       if (method === 'GET' && pathname.startsWith('/api/products/')) {

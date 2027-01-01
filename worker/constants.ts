@@ -29,6 +29,8 @@ export const EXT_TO_IMAGE_MIME: Record<string, string> = {
 };
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_CSV_BYTES = 1024 * 1024;
+export const MAX_CSV_ROWS = 200;
 
 export const SAFE_IMAGE_KEY_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,120}\.(jpg|png|webp)$/;
 

@@ -14,6 +14,7 @@ import { SectionPlaceholderPage } from './components/SectionPlaceholderPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
+import { VendorProductsPage } from './pages/vendor/VendorProductsPage';
 
 const VENDOR_NAV: PortalNavItem[] = [
   { to: '/vendor', label: 'Products', icon: Shirt, end: true },
@@ -102,17 +103,8 @@ export default function App() {
             </RequireRole>
           }
         >
-          <Route
-            index
-            element={
-              <SectionPlaceholderPage
-                title="My Products"
-                subtitle="Manage garment styles submitted for admin approval."
-                emptyTitle="Vendor workspace ready"
-                emptyDescription="Vendor product management (T4) will connect this screen to D1 and R2."
-              />
-            }
-          />
+          <Route index element={<VendorProductsPage />} />
+          <Route path="products" element={<VendorProductsPage />} />
           <Route
             path="rfqs"
             element={

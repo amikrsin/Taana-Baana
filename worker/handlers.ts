@@ -429,6 +429,9 @@ export async function handleCreateProduct(
   let approved: 0 | 1;
 
   if (user.role === 'vendor') {
+    if (body.vendor_id !== undefined && body.vendor_id !== '' && body.vendor_id !== user.id) {
+      return json({ error: 'Vendors cannot assign products to another vendor.' }, 403);
+    }
     if (body.approved !== undefined && parseApprovedValue(body.approved) === 1) {
       return json({ error: 'Vendors cannot approve their own products.' }, 403);
     }
@@ -511,7 +514,16 @@ export async function handleUpdateProduct(
     return json({ error: 'Forbidden' }, 403);
   }
 
-  if (user.role === 'vendor' && body.approved !== undefined && parseApprovedValue(body.approved) === 1 && existing.approved !== 1) {
+  if (
+    user.role === 'vendor' &&
+    body.vendor_id !== undefined &&
+    body.vendor_id !== '' &&
+    body.vendor_id !== user.id
+  ) {
+    return json({ error: 'Vendors cannot reassign product ownership.' }, 403);
+  }
+
+  if (user.role === 'vendor' && body.approved !== undefined && parseApprovedValue(body.approved) === 1) {
     return json({ error: 'Vendors cannot approve their own products.' }, 403);
   }
 
@@ -575,6 +587,9 @@ export async function handleUpdateProduct(
       }
       approved = parsedApproved;
     }
+  } else if (user.role === 'vendor') {
+    // Edited vendor products return to pending admin approval
+    approved = 0;
   }
 
   await env.DB.prepare(
