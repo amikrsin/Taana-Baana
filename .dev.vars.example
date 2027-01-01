@@ -1,3 +1,10 @@
 # Local secrets for Wrangler dev (copy to .dev.vars; never commit .dev.vars)
 TELEGRAM_TOKEN=""
 TELEGRAM_WEBHOOK_SECRET=""
+
+# Seed user passwords used ONLY when running `node scripts/seed-users.mjs` locally.
+# Never commit real passwords to GitHub.
+SEED_ADMIN_PASSWORD=""
+SEED_BUYER_PASSWORD=""
+SEED_VENDOR1_PASSWORD=""
+SEED_VENDOR2_PASSWORD=""

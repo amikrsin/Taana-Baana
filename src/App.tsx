@@ -6,9 +6,12 @@ import {
   Users,
 } from 'lucide-react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './auth/AuthContext';
 import { BuyerShell } from './components/BuyerShell';
 import { PortalShell, type PortalNavItem } from './components/PortalShell';
+import { RequireRole } from './components/RequireRole';
 import { SectionPlaceholderPage } from './components/SectionPlaceholderPage';
+import { LoginPage } from './pages/LoginPage';
 
 const VENDOR_NAV: PortalNavItem[] = [
   { to: '/vendor', label: 'Products', icon: Shirt, end: true },
@@ -26,61 +29,48 @@ const ADMIN_NAV: PortalNavItem[] = [
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<BuyerShell />}>
-          <Route
-            path="/"
-            element={
-              <SectionPlaceholderPage
-                title="Catalogue"
-                subtitle="Approved garment styles for wholesale quotation. Request a quote directly from any product once accounts and sample products are added."
-                emptyTitle="No approved products yet"
-                emptyDescription="This project skeleton uses a Cloudflare Worker with D1 and R2 bindings. Product data, search, and filters are added in later tasks after the database is connected."
-              />
-            }
-          />
-          <Route
-            path="/rfqs"
-            element={
-              <SectionPlaceholderPage
-                title="My RFQs"
-                subtitle="Track your quote requests from submission to final quote."
-                emptyTitle="No quote requests"
-                emptyDescription="Sign-in and RFQ submission will be wired to the Worker and D1 in upcoming tasks."
-              />
-            }
-          />
-          <Route
-            path="/orders"
-            element={
-              <SectionPlaceholderPage
-                title="My Orders"
-                subtitle="Follow accepted quotes from confirmation through dispatch."
-                emptyTitle="No orders yet"
-                emptyDescription="Orders appear here after a quote is accepted."
-              />
-            }
-          />
-          <Route
-            path="/login"
-            element={
-              <SectionPlaceholderPage
-                title="Sign in"
-                subtitle="Accounts are created by admin invitation only."
-                emptyTitle="Authentication pending (Task T2)"
-                emptyDescription="Username and password login with PBKDF2 hashing and HttpOnly session cookies is scheduled for T2."
-                action={
-                  <Link
-                    to="/"
-                    className="inline-flex rounded-md border border-line bg-canvas px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-primary/40"
-                  >
-                    Return to catalogue
-                  </Link>
-                }
-              />
-            }
-          />
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<BuyerShell />}>
+            <Route
+              path="/"
+              element={
+                <SectionPlaceholderPage
+                  title="Catalogue"
+                  subtitle="Approved garment styles for wholesale quotation. Request a quote directly from any product once accounts and sample products are added."
+                  emptyTitle="No approved products yet"
+                  emptyDescription="This project skeleton uses a Cloudflare Worker with D1 and R2 bindings. Product data, search, and filters are added in later tasks after the database is connected."
+                />
+              }
+            />
+            <Route
+              path="/rfqs"
+              element={
+                <RequireRole allowedRoles={['buyer']}>
+                  <SectionPlaceholderPage
+                    title="My RFQs"
+                    subtitle="Track your quote requests from submission to final quote."
+                    emptyTitle="No quote requests"
+                    emptyDescription="RFQ submission will be wired to the Worker and D1 in upcoming tasks."
+                  />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/orders"
+              element={
+                <RequireRole allowedRoles={['buyer']}>
+                  <SectionPlaceholderPage
+                    title="My Orders"
+                    subtitle="Follow accepted quotes from confirmation through dispatch."
+                    emptyTitle="No orders yet"
+                    emptyDescription="Orders appear here after a quote is accepted."
+                  />
+                </RequireRole>
+              }
+            />
+            <Route path="/login" element={<LoginPage />} />
           <Route
             path="*"
             element={
@@ -102,7 +92,14 @@ export default function App() {
           />
         </Route>
 
-        <Route path="/vendor" element={<PortalShell portalTitle="Vendor Portal" navItems={VENDOR_NAV} />}>
+        <Route
+          path="/vendor"
+          element={
+            <RequireRole allowedRoles={['vendor']}>
+              <PortalShell portalTitle="Vendor Portal" navItems={VENDOR_NAV} />
+            </RequireRole>
+          }
+        >
           <Route
             index
             element={
@@ -110,7 +107,7 @@ export default function App() {
                 title="My Products"
                 subtitle="Manage garment styles submitted for admin approval."
                 emptyTitle="Vendor workspace ready"
-                emptyDescription="Authentication (T2) and vendor product management (T4) will connect this screen to D1 and R2."
+                emptyDescription="Vendor product management (T4) will connect this screen to D1 and R2."
               />
             }
           />
@@ -138,7 +135,14 @@ export default function App() {
           />
         </Route>
 
-        <Route path="/admin" element={<PortalShell portalTitle="Admin Portal" navItems={ADMIN_NAV} />}>
+        <Route
+          path="/admin"
+          element={
+            <RequireRole allowedRoles={['admin']}>
+              <PortalShell portalTitle="Admin Portal" navItems={ADMIN_NAV} />
+            </RequireRole>
+          }
+        >
           <Route
             index
             element={
@@ -146,7 +150,7 @@ export default function App() {
                 title="Admin Overview"
                 subtitle="Manage users, product approvals, RFQ routing, and orders."
                 emptyTitle="Admin workspace ready"
-                emptyDescription="Role protection (T2) and live D1 counts will be wired here after T1 deployment."
+                emptyDescription="Live D1 counts and management forms will be wired here in T3+."
               />
             }
           />
@@ -197,5 +201,6 @@ export default function App() {
         </Route>
       </Routes>
     </BrowserRouter>
+    </AuthProvider>
   );
 }

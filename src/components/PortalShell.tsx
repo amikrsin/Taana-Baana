@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 
 export interface PortalNavItem {
   to: string;
@@ -14,6 +15,14 @@ interface PortalShellProps {
 }
 
 export function PortalShell({ portalTitle, navItems }: PortalShellProps) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink md:flex-row">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface md:flex">
@@ -50,10 +59,29 @@ export function PortalShell({ portalTitle, navItems }: PortalShellProps) {
           ))}
         </nav>
 
-        <div className="border-t border-line px-5 py-4 text-xs text-muted">
-          <Link to="/" className="hover:text-ink">
-            Back to catalogue
-          </Link>
+        <div className="space-y-3 border-t border-line px-5 py-4 text-xs text-muted">
+          {user ? (
+            <div className="truncate text-ink">
+              <span className="font-medium">{user.name}</span>
+              <span className="text-muted"> · {user.role}</span>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between gap-2">
+            <Link to="/" className="hover:text-ink">
+              Catalogue
+            </Link>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleLogout();
+                }}
+                className="font-medium text-ink hover:text-primary"
+              >
+                Sign out
+              </button>
+            ) : null}
+          </div>
         </div>
       </aside>
 
@@ -62,7 +90,20 @@ export function PortalShell({ portalTitle, navItems }: PortalShellProps) {
           <Link to="/" className="whitespace-nowrap text-base font-semibold text-primary">
             Taana Baana
           </Link>
-          <span className="whitespace-nowrap text-xs font-medium text-muted">{portalTitle}</span>
+          <div className="flex items-center gap-3">
+            <span className="whitespace-nowrap text-xs font-medium text-muted">{portalTitle}</span>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleLogout();
+                }}
+                className="whitespace-nowrap rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink"
+              >
+                Sign out
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-10 md:pb-12">

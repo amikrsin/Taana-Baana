@@ -3,7 +3,7 @@ Mark [x] only after you have tested it and pushed to GitHub.
 
 ## Day 1: Base
 - [ ] T1. Project skeleton, Worker + D1 binding, all tables, deploy. Test: live URL opens, tables exist. *(Code scaffolded; pending D1/R2 creation, migration, deploy, verification, and push.)*
-- [ ] T2. Login and 3 roles, seed users (1 admin, 1 buyer, 2 vendors). Test: vendor cannot open /admin or call admin API.
+- [ ] T2. Login and 3 roles, seed users (1 admin, 1 buyer, 2 vendors). Test: vendor cannot open /admin or call admin API. *(Code and env-based seed script ready; pending local/remote D1 seeding, live login & RBAC verification, and push.)*
 ## Day 2: Admin
 - [ ] T3. Users and products add/edit, image upload to R2. Test: new product with image appears.
 ## Day 3: Vendor

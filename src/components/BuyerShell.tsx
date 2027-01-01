@@ -1,5 +1,6 @@
 import { FileText, Grid2X2, Package } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { homeRouteForRole, useAuth } from '../auth/AuthContext';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Catalogue', icon: Grid2X2, end: true },
@@ -8,6 +9,14 @@ const NAV_ITEMS = [
 ];
 
 export function BuyerShell() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
@@ -41,12 +50,34 @@ export function BuyerShell() {
             ))}
           </nav>
 
-          <Link
-            to="/login"
-            className="whitespace-nowrap shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-primary-hover"
-          >
-            Sign in
-          </Link>
+          {user ? (
+            <div className="flex items-center gap-3 shrink-0">
+              {user.role !== 'buyer' ? (
+                <Link
+                  to={homeRouteForRole(user.role)}
+                  className="hidden whitespace-nowrap text-xs font-medium text-primary hover:underline sm:inline"
+                >
+                  {user.role === 'admin' ? 'Admin' : 'Vendor'}
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  void handleLogout();
+                }}
+                className="whitespace-nowrap shrink-0 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-primary/40"
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              className="whitespace-nowrap shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-primary-hover"
+            >
+              Sign in
+            </Link>
+          )}
         </div>
       </header>
 
