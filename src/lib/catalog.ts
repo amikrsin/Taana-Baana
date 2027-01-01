@@ -131,7 +131,10 @@ export interface CsvImportResponse {
   error?: string;
 }
 
-export async function importProductsCsv(file: File): Promise<CsvImportResponse> {
+export async function importProductsCsv(
+  file: File,
+  defaultVendorId?: string,
+): Promise<CsvImportResponse> {
   if (file.size === 0) {
     throw new Error('Selected CSV file is empty.');
   }
@@ -141,6 +144,9 @@ export async function importProductsCsv(file: File): Promise<CsvImportResponse> 
 
   const formData = new FormData();
   formData.append('file', file);
+  if (defaultVendorId) {
+    formData.append('vendor_id', defaultVendorId);
+  }
 
   const response = await fetch('/api/products/import', {
     method: 'POST',
