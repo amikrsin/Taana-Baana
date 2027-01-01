@@ -1,0 +1,30 @@
+{
+  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
+  "name": "taana-baana",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taana-baana",
+      // Replace with the database_id output by: npx wrangler d1 create taana-baana
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "taana-baana-images"
+    }
+  ]
+  // Secrets (never commit values; set with `npx wrangler secret put <NAME>`):
+  // - TELEGRAM_TOKEN
+  // - TELEGRAM_WEBHOOK_SECRET
+}

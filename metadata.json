@@ -1,0 +1,6 @@
+{
+  "name": "Taana Baana",
+  "description": "B2B garment RFQ marketplace demo for buyers, vendors, and admins built with React, Vite, Cloudflare Workers, D1, and R2.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
