@@ -11,6 +11,8 @@ import { BuyerShell } from './components/BuyerShell';
 import { PortalShell, type PortalNavItem } from './components/PortalShell';
 import { RequireRole } from './components/RequireRole';
 import { SectionPlaceholderPage } from './components/SectionPlaceholderPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
 
 const VENDOR_NAV: PortalNavItem[] = [
@@ -154,28 +156,8 @@ export default function App() {
               />
             }
           />
-          <Route
-            path="users"
-            element={
-              <SectionPlaceholderPage
-                title="Users"
-                subtitle="Create and manage buyer, vendor, and admin accounts."
-                emptyTitle="No users loaded"
-                emptyDescription="User management connects to D1 in T2 and T3."
-              />
-            }
-          />
-          <Route
-            path="products"
-            element={
-              <SectionPlaceholderPage
-                title="Products"
-                subtitle="Review vendor submissions, upload images to R2, and approve styles for buyers."
-                emptyTitle="No products loaded"
-                emptyDescription="Product management and approval connect to D1 and R2 in T3 and T4."
-              />
-            }
-          />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="products" element={<AdminProductsPage />} />
           <Route
             path="rfqs"
             element={

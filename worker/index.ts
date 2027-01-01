@@ -13,6 +13,17 @@ import {
   type SessionUser,
   type UserRole,
 } from './auth';
+import {
+  handleCreateProduct,
+  handleCreateUser,
+  handleGetImage,
+  handleGetProduct,
+  handleListProducts,
+  handleListUsers,
+  handleUpdateProduct,
+  handleUpdateUser,
+  handleUploadImage,
+} from './handlers';
 
 export interface Env {
   DB: D1Database;
@@ -64,6 +75,18 @@ async function requireRole(
 
 function isMutatingMethod(method: string): boolean {
   return method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+}
+
+function safePathSegment(raw: string): string | null {
+  if (!raw || raw.includes('/')) {
+    return null;
+  }
+  try {
+    const decoded = decodeURIComponent(raw);
+    return !decoded || decoded.includes('/') ? null : decoded;
+  } catch {
+    return null;
+  }
 }
 
 async function handleLogin(request: Request, env: Env): Promise<Response> {
@@ -283,15 +306,92 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
       }
 
       if (method === 'GET' && pathname === '/api/users') {
-        const result = await env.DB.prepare(
-          `SELECT id, role, name, username, active
-           FROM users
-           ORDER BY role, username`,
-        ).all<{ id: string; role: UserRole; name: string; username: string; active: number }>();
-        return jsonResponse({ users: result.results ?? [] });
+        return await handleListUsers(env, jsonResponse);
+      }
+
+      if (method === 'POST' && pathname === '/api/users') {
+        return await handleCreateUser(request, env, jsonResponse);
+      }
+
+      if (method === 'PUT' && pathname === '/api/users') {
+        return await handleUpdateUser(request, env, adminOrRes, null, jsonResponse);
+      }
+
+      if (method === 'PUT' && pathname.startsWith('/api/users/')) {
+        const userId = safePathSegment(pathname.slice('/api/users/'.length));
+        if (!userId) {
+          return jsonResponse({ error: 'Not found' }, 404);
+        }
+        return await handleUpdateUser(request, env, adminOrRes, userId, jsonResponse);
       }
 
       return jsonResponse({ error: 'Not found' }, 404);
+    }
+
+    // Products routes: session checked for all; mutations restricted to admin/vendor
+    if (pathname === '/api/products' || pathname.startsWith('/api/products/')) {
+      const userOrRes = await requireAuth(request, env);
+      if (userOrRes instanceof Response) {
+        return userOrRes;
+      }
+
+      if (method === 'GET' && pathname === '/api/products') {
+        return await handleListProducts(env, userOrRes, url, jsonResponse);
+      }
+
+      if (method === 'GET' && pathname.startsWith('/api/products/')) {
+        const productId = safePathSegment(pathname.slice('/api/products/'.length));
+        if (!productId) {
+          return jsonResponse({ error: 'Not found' }, 404);
+        }
+        return await handleGetProduct(env, userOrRes, productId, jsonResponse);
+      }
+
+      if (method === 'POST' && pathname === '/api/products') {
+        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        return await handleCreateProduct(request, env, userOrRes, jsonResponse);
+      }
+
+      if (method === 'PUT' && pathname === '/api/products') {
+        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        return await handleUpdateProduct(request, env, userOrRes, null, jsonResponse);
+      }
+
+      if (method === 'PUT' && pathname.startsWith('/api/products/')) {
+        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const productId = safePathSegment(pathname.slice('/api/products/'.length));
+        if (!productId) {
+          return jsonResponse({ error: 'Not found' }, 404);
+        }
+        return await handleUpdateProduct(request, env, userOrRes, productId, jsonResponse);
+      }
+
+      return jsonResponse({ error: 'Not found' }, 404);
+    }
+
+    // R2 image upload (admin and vendor only)
+    if (method === 'POST' && pathname === '/api/upload') {
+      const uploaderOrRes = await requireRole(request, env, ['admin', 'vendor']);
+      if (uploaderOrRes instanceof Response) {
+        return uploaderOrRes;
+      }
+      return await handleUploadImage(request, env, uploaderOrRes, jsonResponse);
+    }
+
+    // R2 single-image serving (never lists bucket contents)
+    if (method === 'GET' && pathname.startsWith('/api/images/')) {
+      const key = safePathSegment(pathname.slice('/api/images/'.length));
+      if (!key) {
+        return jsonResponse({ error: 'Not found' }, 404);
+      }
+      const user = await getAuthenticatedUser(request, env);
+      return await handleGetImage(request, env, user, key, jsonResponse);
     }
   } catch {
     return jsonResponse({ error: 'Internal server error' }, 500);
