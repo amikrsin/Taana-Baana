@@ -1,3 +1,4 @@
+// T7 vendor RFQ inbox
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { ProductImage } from '../../components/ProductImage';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States';
