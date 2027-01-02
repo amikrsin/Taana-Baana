@@ -32,6 +32,7 @@ import {
   handleListRfqs,
 } from './rfqs';
 import { handleBuyerQuoteDecision, handleSubmitVendorQuote } from './quotes';
+import { handleListOrders, handleUpdateOrderStatus } from './orders';
 
 export interface Env {
   DB: D1Database;
@@ -491,6 +492,33 @@ async function handleApiRequest(request: Request, env: Env, url: URL): Promise<R
           }
           return await handleBuyerQuoteDecision(env, userOrRes, quoteId, 'reject', jsonResponse);
         }
+      }
+
+      return jsonResponse({ error: 'Not found' }, 404);
+    }
+
+    // Orders routes:
+    // - GET /api/orders: authenticated users with strict per-role projections
+    // - PATCH /api/orders/:id: vendor (own orders only) or admin, one step forward at a time
+    if (pathname === '/api/orders' || pathname.startsWith('/api/orders/')) {
+      const userOrRes = await requireAuth(request, env);
+      if (userOrRes instanceof Response) {
+        return userOrRes;
+      }
+
+      if (method === 'GET' && pathname === '/api/orders') {
+        return await handleListOrders(env, userOrRes, url, jsonResponse);
+      }
+
+      if (method === 'PATCH' && pathname.startsWith('/api/orders/')) {
+        if (userOrRes.role !== 'admin' && userOrRes.role !== 'vendor') {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const orderId = safePathSegment(pathname.slice('/api/orders/'.length));
+        if (!orderId) {
+          return jsonResponse({ error: 'Not found' }, 404);
+        }
+        return await handleUpdateOrderStatus(request, env, userOrRes, orderId, jsonResponse);
       }
 
       return jsonResponse({ error: 'Not found' }, 404);

@@ -211,6 +211,8 @@ export async function handleBuyerQuoteDecision(
   }
 
   if (decision === 'accept') {
+    const orderId = `order-${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
     await env.DB.batch([
       env.DB.prepare(
         `UPDATE quotes
@@ -227,6 +229,20 @@ export async function handleBuyerQuoteDecision(
          SET status = 'ACCEPTED'
          WHERE id = ? AND status NOT IN ('ACCEPTED', 'REJECTED')`,
       ).bind(row.rfq_id),
+      env.DB.prepare(
+        `INSERT INTO orders (id, quote_id, status, updated_at)
+         SELECT ?, ?, 'CONFIRMED', ?
+         WHERE EXISTS (
+           SELECT 1 FROM quotes q_acc
+           WHERE q_acc.id = ? AND q_acc.status = 'ACCEPTED'
+         )
+         AND NOT EXISTS (
+           SELECT 1
+           FROM orders o
+           INNER JOIN quotes q_existing ON q_existing.id = o.quote_id
+           WHERE q_existing.rfq_id = ?
+         )`,
+      ).bind(orderId, quoteId, now, quoteId, row.rfq_id),
     ]);
   } else {
     await env.DB.batch([

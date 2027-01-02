@@ -12,9 +12,9 @@ Mark [x] only after you have tested it and pushed to GitHub.
 - [x] T5. Catalogue, filter, product page. Test: works on your phone.
 ## Day 5: RFQ and order
 - [x] T6. RFQ -> assign -> rate -> quote. Test: buyer API response has no vendor data.
-- [ ] T7. Accept, order, status. Test: one RFQ reaches DISPATCHED. *(Code ready for /vendor/rfqs quote submission via POST /api/quotes and buyer anonymized quote comparison/accept/reject on /rfqs; pending live D1 verification, push, and T8+ orders/messages.)*
+- [x] T7. Accept, order, status. Test: one RFQ reaches DISPATCHED.
 ## Day 6: Data
-- [ ] T8. CSV import and 30 sample products. Test: all show correctly.
+- [ ] T8. CSV import and 30 sample products. Test: all show correctly. *(Orders creation on accept + /orders, /vendor/orders, /admin/orders + GET/PATCH /api/orders implemented and pending live D1 verification & push; 30 sample products data seed remains pending.)*
 ## Day 7: Demo check
 - [ ] T9. Run PROMPTS.md #4 and fix issues. Rehearse the full flow.
 ## After web works

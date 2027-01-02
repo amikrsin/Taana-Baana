@@ -11,12 +11,15 @@ import { BuyerShell } from './components/BuyerShell';
 import { PortalShell, type PortalNavItem } from './components/PortalShell';
 import { RequireRole } from './components/RequireRole';
 import { SectionPlaceholderPage } from './components/SectionPlaceholderPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminRfqsPage } from './pages/admin/AdminRfqsPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { BuyerOrdersPage } from './pages/BuyerOrdersPage';
 import { BuyerRfqsPage } from './pages/BuyerRfqsPage';
 import { CataloguePage } from './pages/CataloguePage';
 import { LoginPage } from './pages/LoginPage';
+import { VendorOrdersPage } from './pages/vendor/VendorOrdersPage';
 import { VendorProductsPage } from './pages/vendor/VendorProductsPage';
 import { VendorRfqsPage } from './pages/vendor/VendorRfqsPage';
 
@@ -53,12 +56,7 @@ export default function App() {
               path="/orders"
               element={
                 <RequireRole allowedRoles={['buyer']}>
-                  <SectionPlaceholderPage
-                    title="My Orders"
-                    subtitle="Follow accepted quotes from confirmation through dispatch."
-                    emptyTitle="No orders yet"
-                    emptyDescription="Orders appear here after a quote is accepted."
-                  />
+                  <BuyerOrdersPage />
                 </RequireRole>
               }
             />
@@ -95,17 +93,7 @@ export default function App() {
           <Route index element={<VendorProductsPage />} />
           <Route path="products" element={<VendorProductsPage />} />
           <Route path="rfqs" element={<VendorRfqsPage />} />
-          <Route
-            path="orders"
-            element={
-              <SectionPlaceholderPage
-                title="Vendor Orders"
-                subtitle="Update production milestones one step at a time."
-                emptyTitle="No active orders"
-                emptyDescription="Accepted orders assigned to you will appear here in T7."
-              />
-            }
-          />
+          <Route path="orders" element={<VendorOrdersPage />} />
         </Route>
 
         <Route
@@ -130,17 +118,7 @@ export default function App() {
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="products" element={<AdminProductsPage />} />
           <Route path="rfqs" element={<AdminRfqsPage />} />
-          <Route
-            path="orders"
-            element={
-              <SectionPlaceholderPage
-                title="Orders"
-                subtitle="Track accepted quotes from confirmed through dispatched."
-                emptyTitle="No orders loaded"
-                emptyDescription="Order tracking is scheduled for T7."
-              />
-            }
-          />
+          <Route path="orders" element={<AdminOrdersPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
